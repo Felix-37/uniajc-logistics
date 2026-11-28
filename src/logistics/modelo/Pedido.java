@@ -9,7 +9,7 @@ import logistics.envio.EnvioEstandar;
 import logistics.envio.EstrategiaEnvio;
 import logistics.envio.Paquete;
 import logistics.estado.EstadoPedido;
-import logistics.estado.Pendiente;
+import logistics.estado.Creado;
 import logistics.eventos.EventoPedido;
 import logistics.eventos.ObservadorPedido;
 import logistics.eventos.PublicadorEventos;
@@ -29,7 +29,7 @@ public class Pedido {
     private final List<LineaPedido> lineas;
     private Direccion direccion;
     private double descuento;
-    private EstadoPedido estado = new Pendiente();
+    private EstadoPedido estado = new Creado();
     private EstrategiaEnvio envio = new EnvioEstandar();
     private final PublicadorEventos eventos = new PublicadorEventos();
 
@@ -41,6 +41,14 @@ public class Pedido {
         this.cliente = cliente;
         this.lineas = new ArrayList<>(lineas);
         this.direccion = direccion;
+    }
+
+    /**
+     * Pasa el pedido de Creado a Pendiente. Lo llama ProcesadorPedidos solo
+     * cuando la cadena de validación lo aprueba.
+     */
+    public void aceptar() {
+        transicionar(estado.aceptar());
     }
 
     public void pagar() {
@@ -138,9 +146,14 @@ public class Pedido {
     /**
      * Cambia la dirección de entrega. El estado decide si se permite
      * (hasta antes de enviar); si no, lanza TransicionInvalidaException.
+     * El país no puede cambiar, porque la cobertura y la tarifa internacional
+     * se calcularon para ese país cuando se validó el pedido.
      */
     public void setDireccion(Direccion direccion) {
         Objects.requireNonNull(direccion, "La dirección es obligatoria");
+        if (!direccion.pais().trim().equalsIgnoreCase(this.direccion.pais().trim())) {
+            throw new IllegalArgumentException("La nueva dirección debe quedar en " + this.direccion.pais());
+        }
         estado.verificarModificable();
         this.direccion = direccion;
     }

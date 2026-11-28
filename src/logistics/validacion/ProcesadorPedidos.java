@@ -5,9 +5,10 @@ import logistics.modelo.Pedido;
 
 /**
  * Puerta de entrada de los pedidos. Todo pedido pasa por la cadena de
- * validación antes de ser aceptado: si la cadena lo aprueba, lo devuelve para
- * seguir con el flujo (pago, envío, etc.); si lo rechaza, lanza
- * PedidoRechazadoException con el validador y el motivo, y el pedido no sigue.
+ * validación antes de ser aceptado: si la cadena lo aprueba, lo pasa de
+ * Creado a Pendiente y lo devuelve para seguir con el flujo; si lo rechaza,
+ * lanza PedidoRechazadoException con el validador y el motivo, y el pedido se
+ * queda en Creado, donde no se puede pagar.
  * La cadena es la del patrón Chain of Responsibility y se recibe armada, así
  * que para cambiar los filtros no se toca esta clase.
  */
@@ -27,6 +28,7 @@ public class ProcesadorPedidos {
         if (!resultado.aprobado()) {
             throw new PedidoRechazadoException(pedido.getId(), resultado);
         }
+        pedido.aceptar();
         return pedido;
     }
 

@@ -23,6 +23,9 @@ public class CadenaValidacion {
         for (int i = 1; i < validadores.size(); i++) {
             validadores.get(i - 1).enlazar(validadores.get(i));
         }
+        // El último siempre termina en la aprobación automática, aunque el
+        // validador viniera enlazado de otra cadena.
+        validadores.get(validadores.size() - 1).enlazar(AprobacionAutomatica.INSTANCIA);
     }
 
     public ResultadoValidacion validar(Pedido pedido) {

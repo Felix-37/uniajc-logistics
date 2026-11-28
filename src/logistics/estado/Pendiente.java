@@ -1,6 +1,6 @@
 package logistics.estado;
 
-/** Pedido aceptado que todavía no se ha pagado. */
+/** Pedido que pasó la cadena de validación y todavía no se ha pagado. */
 public class Pendiente extends EstadoPedido {
 
     @Override

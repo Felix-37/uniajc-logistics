@@ -8,6 +8,11 @@ package logistics.estado;
  */
 public abstract class EstadoPedido {
 
+    /** Lo llama ProcesadorPedidos cuando la cadena de validación aprueba el pedido. */
+    public EstadoPedido aceptar() {
+        throw new TransicionInvalidaException("aceptar", this);
+    }
+
     public EstadoPedido pagar() {
         throw new TransicionInvalidaException("pagar", this);
     }

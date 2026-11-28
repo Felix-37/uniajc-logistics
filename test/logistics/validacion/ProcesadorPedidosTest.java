@@ -1,11 +1,15 @@
 package logistics.validacion;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import java.util.List;
 import java.util.Set;
+import logistics.estado.Creado;
+import logistics.estado.Pendiente;
+import logistics.estado.TransicionInvalidaException;
 import logistics.modelo.Cliente;
 import logistics.modelo.Direccion;
 import logistics.modelo.LineaPedido;
@@ -29,7 +33,18 @@ class ProcesadorPedidosTest {
         Pedido pedido = new Pedido("PED-1", cliente, List.of(new LineaPedido(mouse, 2)), cali);
 
         assertSame(pedido, procesador.recibir(pedido));
+        assertInstanceOf(Pendiente.class, pedido.getEstado());
         assertEquals(List.of(), procesador.getRechazos());
+    }
+
+    @Test
+    void unPedidoRechazadoSeQuedaEnCreadoYNoSePuedePagar() {
+        Pedido pedido = new Pedido("PED-3", cliente, List.of(new LineaPedido(mouse, 11)), cali);
+
+        assertThrows(PedidoRechazadoException.class, () -> procesador.recibir(pedido));
+
+        assertInstanceOf(Creado.class, pedido.getEstado());
+        assertThrows(TransicionInvalidaException.class, pedido::pagar);
     }
 
     @Test

@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import java.util.List;
 import java.util.function.Consumer;
+import logistics.envio.EnvioExpress;
 import logistics.modelo.Cliente;
 import logistics.modelo.Direccion;
 import logistics.modelo.LineaPedido;
@@ -15,11 +16,41 @@ import org.junit.jupiter.api.Test;
 
 class CicloDeVidaPedidoTest {
 
-    private Pedido nuevoPedido() {
+    private static final Direccion PALMIRA = new Direccion("Carrera 28 # 30-15", "Palmira", "Colombia");
+
+    private Pedido pedidoCreado() {
         Cliente cliente = new Cliente("C1", "Ana", "ana@correo.com", true);
         Direccion direccion = new Direccion("Calle 5 # 10-20", "Cali", "Colombia");
         Producto mouse = new Producto("P2", "Mouse", 40_000, 0.2);
         return new Pedido("PED-1", cliente, List.of(new LineaPedido(mouse, 1)), direccion);
+    }
+
+    /** Un pedido que ya pasó la validación (lo que hace ProcesadorPedidos). */
+    private Pedido nuevoPedido() {
+        Pedido pedido = pedidoCreado();
+        pedido.aceptar();
+        return pedido;
+    }
+
+    @Test
+    void unPedidoNaceEnCreadoYNoSePuedePagarSinAceptarlo() {
+        Pedido pedido = pedidoCreado();
+        assertInstanceOf(Creado.class, pedido.getEstado());
+
+        TransicionInvalidaException error =
+                assertThrows(TransicionInvalidaException.class, pedido::pagar);
+
+        assertEquals("No se puede pagar un pedido en estado Creado", error.getMessage());
+        assertThrows(TransicionInvalidaException.class, pedido::cancelar);
+        assertInstanceOf(Creado.class, pedido.getEstado());
+    }
+
+    @Test
+    void unPedidoSoloSeAceptaUnaVez() {
+        Pedido pedido = nuevoPedido();
+
+        assertThrows(TransicionInvalidaException.class, pedido::aceptar);
+        assertInstanceOf(Pendiente.class, pedido.getEstado());
     }
 
     @Test
@@ -90,8 +121,9 @@ class CicloDeVidaPedidoTest {
         assertThrows(TransicionInvalidaException.class, pedido::enviar);
         assertThrows(TransicionInvalidaException.class, pedido::entregar);
         assertThrows(TransicionInvalidaException.class, pedido::cancelar);
-        assertThrows(TransicionInvalidaException.class,
-                () -> pedido.getEstado().verificarModificable());
+        assertThrows(TransicionInvalidaException.class, () -> pedido.setDescuento(1_000));
+        assertThrows(TransicionInvalidaException.class, () -> pedido.setDireccion(PALMIRA));
+        assertThrows(TransicionInvalidaException.class, () -> pedido.cambiarEnvio(new EnvioExpress()));
         assertInstanceOf(Entregado.class, pedido.getEstado());
     }
 
@@ -106,6 +138,8 @@ class CicloDeVidaPedidoTest {
         assertThrows(TransicionInvalidaException.class, pedido::entregar);
         assertThrows(TransicionInvalidaException.class, pedido::cancelar);
         assertThrows(TransicionInvalidaException.class, () -> pedido.setDescuento(1_000));
+        assertThrows(TransicionInvalidaException.class, () -> pedido.setDireccion(PALMIRA));
+        assertThrows(TransicionInvalidaException.class, () -> pedido.cambiarEnvio(new EnvioExpress()));
         assertInstanceOf(Cancelado.class, pedido.getEstado());
     }
 

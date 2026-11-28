@@ -109,6 +109,30 @@ class CadenaValidacionTest {
         assertEquals(1, espia.llamadas);
     }
 
+    @Test
+    void elStockSeSumaCuandoElMismoProductoVieneEnVariasLineas() {
+        ResultadoValidacion resultado = cadenaCompleta().validar(pedido(clienteConHistorial, cali,
+                new LineaPedido(mouse, 6), new LineaPedido(mouse, 6)));
+
+        assertFalse(resultado.aprobado());
+        assertEquals("Sin stock suficiente de P2: pide 12, hay 10", resultado.motivo());
+    }
+
+    @Test
+    void reutilizarUnValidadorEnOtraCadenaNoArrastraElEnlaceViejo() {
+        ValidadorEspia espia = new ValidadorEspia();
+        ValidadorStock stock = new ValidadorStock(inventario);
+        new CadenaValidacion(List.of(stock, espia));
+
+        CadenaValidacion soloStock = new CadenaValidacion(List.of(stock));
+        ResultadoValidacion resultado = soloStock
+                .validar(pedido(clienteConHistorial, cali, new LineaPedido(mouse, 1)));
+
+        assertTrue(resultado.aprobado());
+        assertEquals("AprobacionAutomatica", resultado.validador());
+        assertEquals(0, espia.llamadas);
+    }
+
     /** Validador de prueba que solo cuenta cuántas veces lo llaman. */
     private static class ValidadorEspia extends Validador {
         int llamadas;

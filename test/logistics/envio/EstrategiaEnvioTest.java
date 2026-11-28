@@ -86,6 +86,7 @@ class EstrategiaEnvioTest {
     void noSePuedeCambiarElEnvioDespuesDelPago() {
         Pedido pedido = nuevoPedido("Colombia");
         EstrategiaEnvio elegida = pedido.getEnvio();
+        pedido.aceptar();
         pedido.pagar();
 
         assertThrows(TransicionInvalidaException.class,

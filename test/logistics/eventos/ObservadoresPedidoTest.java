@@ -30,6 +30,7 @@ class ObservadoresPedidoTest {
         Producto mouse = new Producto("P2", "Mouse", 40_000, 0.2);
         pedido = new Pedido("PED-1", cliente, List.of(new LineaPedido(mouse, 1)),
                 new Direccion("Calle 5 # 10-20", "Cali", "Colombia"));
+        pedido.aceptar();
 
         notificador = new ClienteNotificador();
         bodega = new BodegaListener();

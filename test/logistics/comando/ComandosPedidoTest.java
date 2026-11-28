@@ -32,6 +32,7 @@ class ComandosPedidoTest {
         Cliente cliente = new Cliente("C1", "Ana", "ana@correo.com", true);
         Producto teclado = new Producto("P1", "Teclado", 120_000, 0.8);
         pedido = new Pedido("PED-1", cliente, List.of(new LineaPedido(teclado, 1)), CALI);
+        pedido.aceptar();
         historial = new HistorialComandos();
     }
 
@@ -104,6 +105,26 @@ class ComandosPedidoTest {
     }
 
     @Test
+    void despuesDeEnviarNoSePuedeDeshacerElCambioDeDireccion() {
+        historial.ejecutar(new CambiarDireccionCommand(pedido, PALMIRA));
+        llevarHastaEnviado();
+
+        assertThrows(TransicionInvalidaException.class, historial::deshacerUltimo);
+        assertEquals(PALMIRA, pedido.getDireccion());
+        assertEquals(1, historial.pendientesPorDeshacer());
+    }
+
+    @Test
+    void elCambioDeDireccionNoPuedeCambiarDePais() {
+        Direccion lima = new Direccion("Av. Arequipa 100", "Lima", "Perú");
+
+        assertThrows(IllegalArgumentException.class,
+                () -> historial.ejecutar(new CambiarDireccionCommand(pedido, lima)));
+        assertEquals(CALI, pedido.getDireccion());
+        assertEquals(0, historial.pendientesPorDeshacer());
+    }
+
+    @Test
     void unDescuentoMayorQueElSubtotalSeRechaza() {
         assertThrows(IllegalArgumentException.class,
                 () -> historial.ejecutar(new AplicarDescuentoCommand(pedido, 500_000)));
@@ -121,5 +142,6 @@ class ComandosPedidoTest {
         assertTrue(lineas.stream().anyMatch(l -> l.contains("No se puede cancelar")));
         assertTrue(lineas.stream().anyMatch(l -> l.contains("Bodega: ALI-PED-100")));
         assertTrue(lineas.stream().anyMatch(l -> l.contains("PED-101 rechazado por ValidadorCobertura")));
+        assertTrue(lineas.stream().anyMatch(l -> l.contains("No se puede pagar un pedido en estado Creado")));
     }
 }

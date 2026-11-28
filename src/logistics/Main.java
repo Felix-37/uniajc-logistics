@@ -59,8 +59,14 @@ public class Main {
         } catch (PedidoRechazadoException e) {
             salida.accept("   " + e.getMessage());
         }
+        try {
+            haciaLima.pagar();
+        } catch (TransicionInvalidaException e) {
+            salida.accept("   Rechazado: " + e.getMessage());
+        }
         procesador.recibir(pedido);
-        salida.accept("   Pedido " + pedido.getId() + " aceptado: pasó stock, fraude y cobertura");
+        salida.accept("   Pedido " + pedido.getId() + " aceptado: pasó stock, fraude y cobertura. Estado: "
+                + pedido.getEstado().nombre());
 
         salida.accept("2. Suscriptores (Observer)");
         ClienteNotificador notificador = new ClienteNotificador();
