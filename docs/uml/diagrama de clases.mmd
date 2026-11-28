@@ -1,0 +1,271 @@
+classDiagram
+    class Pedido {
+        -String id
+        -Direccion direccion
+        -double descuento
+        -EstadoPedido estado
+        -EstrategiaEnvio envio
+        -PublicadorEventos eventos
+        +aceptar() void
+        +pagar() void
+        +iniciarPreparacion() void
+        +enviar() void
+        +entregar() void
+        +cancelar() void
+        +cambiarEnvio(EstrategiaEnvio nuevo) void
+        +suscribir(ObservadorPedido observador) void
+        +suscribirA(Class estadoDestino, ObservadorPedido observador) void
+        +subtotal() double
+        +pesoTotalKg() double
+        +costoEnvio() double
+        +total() double
+        +setDireccion(Direccion direccion) void
+        +setDescuento(double descuento) void
+        -transicionar(EstadoPedido nuevo) void
+    }
+    class Cliente {
+        <<record>>
+        +String id
+        +String nombre
+        +String correo
+        +boolean tieneHistorial
+    }
+    class LineaPedido {
+        <<record>>
+        +int cantidad
+        +subtotal() double
+        +pesoKg() double
+    }
+    class Producto {
+        <<record>>
+        +String sku
+        +String nombre
+        +double precio
+        +double pesoKg
+    }
+    class Direccion {
+        <<record>>
+        +String detalle
+        +String ciudad
+        +String pais
+    }
+    class ProcesadorPedidos {
+        -CadenaValidacion cadena
+        +recibir(Pedido pedido) Pedido
+        +getRechazos() List
+    }
+    class PedidoRechazadoException {
+        <<exception>>
+        -ResultadoValidacion resultado
+    }
+    class CadenaValidacion {
+        -Validador primero
+        -List rechazos
+        +validar(Pedido pedido) ResultadoValidacion
+    }
+    class Validador {
+        <<abstract>>
+        -Validador siguiente
+        +enlazar(Validador siguiente) Validador
+        +validar(Pedido pedido) ResultadoValidacion
+        #revisar(Pedido pedido) ResultadoValidacion
+        +nombre() String
+    }
+    class ValidadorStock {
+        #revisar(Pedido pedido) ResultadoValidacion
+    }
+    class ValidadorFraude {
+        -double umbral
+        #revisar(Pedido pedido) ResultadoValidacion
+    }
+    class ValidadorCobertura {
+        -Set paisesConRuta
+        #revisar(Pedido pedido) ResultadoValidacion
+    }
+    class AprobacionAutomatica {
+        <<final>>
+        ~AprobacionAutomatica INSTANCIA$
+        +validar(Pedido pedido) ResultadoValidacion
+        #revisar(Pedido pedido) ResultadoValidacion
+    }
+    class Inventario {
+        -Map unidades
+        +agregar(String sku, int cantidad) Inventario
+        +disponible(String sku) int
+    }
+    class ResultadoValidacion {
+        <<record>>
+        +boolean aprobado
+        +String validador
+        +String motivo
+    }
+    class EstadoPedido {
+        <<abstract>>
+        +aceptar() EstadoPedido
+        +pagar() EstadoPedido
+        +iniciarPreparacion() EstadoPedido
+        +enviar() EstadoPedido
+        +entregar() EstadoPedido
+        +cancelar() EstadoPedido
+        +verificarCambioDeEnvio() void
+        +verificarModificable() void
+        +nombre() String
+    }
+    class Creado {
+        +aceptar() EstadoPedido
+        +verificarCambioDeEnvio() void
+        +verificarModificable() void
+    }
+    class Pendiente {
+        +pagar() EstadoPedido
+        +cancelar() EstadoPedido
+    }
+    class Pagado {
+        +iniciarPreparacion() EstadoPedido
+        +cancelar() EstadoPedido
+    }
+    class EnPreparacion {
+        +enviar() EstadoPedido
+        +cancelar() EstadoPedido
+    }
+    class Enviado {
+        +entregar() EstadoPedido
+    }
+    class Entregado
+    class Cancelado
+    class TransicionInvalidaException {
+        <<exception>>
+    }
+    class EstrategiaEnvio {
+        <<interface>>
+        +calcularCosto(Paquete paquete) double
+        +diasHabilesEstimados() int
+        +despachoPrioritario() boolean
+        +nombre() String
+    }
+    class EnvioEstandar {
+        -double tarifaBase
+        -double costoPorKg
+        +calcularCosto(Paquete paquete) double
+        +diasHabilesEstimados() int
+        +nombre() String
+    }
+    class EnvioExpress {
+        -double tarifaBase
+        -double costoPorKg
+        +calcularCosto(Paquete paquete) double
+        +diasHabilesEstimados() int
+        +despachoPrioritario() boolean
+        +nombre() String
+    }
+    class EnvioInternacional {
+        -Map tarifaPorPais
+        -double recargoArancelario
+        +calcularCosto(Paquete paquete) double
+        +diasHabilesEstimados() int
+        +nombre() String
+    }
+    class Paquete {
+        <<record>>
+        +double pesoKg
+        +double valorDeclarado
+        +String paisDestino
+    }
+    class PublicadorEventos {
+        -List deTodos
+        -Map porEstado
+        +suscribir(ObservadorPedido observador) void
+        +suscribirA(Class estado, ObservadorPedido observador) void
+        +publicar(EventoPedido evento) void
+    }
+    class ObservadorPedido {
+        <<interface>>
+        +alCambiarEstado(EventoPedido evento) void
+    }
+    class ClienteNotificador {
+        -List enviados
+        +alCambiarEstado(EventoPedido evento) void
+    }
+    class BodegaListener {
+        -List ordenesAlistamiento
+        +alCambiarEstado(EventoPedido evento) void
+    }
+    class AuditoriaLogger {
+        -List historial
+        +alCambiarEstado(EventoPedido evento) void
+    }
+    class EventoPedido {
+        <<record>>
+        +String pedidoId
+        +String correoCliente
+        +EstadoPedido estadoAnterior
+        +EstadoPedido estadoNuevo
+        +Instant momento
+    }
+    class ComandoPedido {
+        <<interface>>
+        +ejecutar() void
+        +deshacer() void
+        +descripcion() String
+    }
+    class AplicarDescuentoCommand {
+        -double descuento
+        -double descuentoAnterior
+    }
+    class CambiarDireccionCommand {
+        -Direccion nueva
+        -Direccion anterior
+    }
+    class HistorialComandos {
+        -Deque pila
+        -List auditoria
+        +ejecutar(ComandoPedido comando) void
+        +deshacerUltimo() void
+        +pendientesPorDeshacer() int
+        +getAuditoria() List
+    }
+
+    Pedido "1" --> "1" Cliente
+    Pedido "1" *-- "1..*" LineaPedido
+    LineaPedido "1" --> "1" Producto
+    Pedido "1" --> "1" Direccion
+    ProcesadorPedidos "1" --> "1" CadenaValidacion
+    ProcesadorPedidos ..> Pedido
+    ProcesadorPedidos ..> PedidoRechazadoException
+    PedidoRechazadoException ..> ResultadoValidacion
+    CadenaValidacion "1" --> "1" Validador
+    Validador "1" --> "1" Validador
+    Validador <|-- ValidadorStock
+    Validador <|-- ValidadorFraude
+    Validador <|-- ValidadorCobertura
+    Validador <|-- AprobacionAutomatica
+    ValidadorStock "1" --> "1" Inventario
+    Validador ..> ResultadoValidacion
+    Validador ..> Pedido
+    Validador ..> AprobacionAutomatica
+    Pedido "1" --> "1" EstadoPedido
+    EstadoPedido <|-- Creado
+    EstadoPedido <|-- Pendiente
+    EstadoPedido <|-- Pagado
+    EstadoPedido <|-- EnPreparacion
+    EstadoPedido <|-- Enviado
+    EstadoPedido <|-- Entregado
+    EstadoPedido <|-- Cancelado
+    EstadoPedido ..> TransicionInvalidaException
+    Pedido "1" --> "1" EstrategiaEnvio
+    EstrategiaEnvio <|.. EnvioEstandar
+    EstrategiaEnvio <|.. EnvioExpress
+    EstrategiaEnvio <|.. EnvioInternacional
+    EstrategiaEnvio ..> Paquete
+    Pedido "1" *-- "1" PublicadorEventos
+    PublicadorEventos "1" --> "0..*" ObservadorPedido
+    ObservadorPedido <|.. ClienteNotificador
+    ObservadorPedido <|.. BodegaListener
+    ObservadorPedido <|.. AuditoriaLogger
+    PublicadorEventos ..> EventoPedido
+    Pedido ..> EventoPedido
+    ComandoPedido <|.. AplicarDescuentoCommand
+    ComandoPedido <|.. CambiarDireccionCommand
+    HistorialComandos "1" o-- "0..*" ComandoPedido
+    AplicarDescuentoCommand "1" --> "1" Pedido
+    CambiarDireccionCommand "1" --> "1" Pedido

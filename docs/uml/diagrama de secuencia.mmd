@@ -1,0 +1,66 @@
+sequenceDiagram
+    participant Main
+    participant ProcesadorPedidos
+    participant CadenaValidacion
+    participant ValidadorStock
+    participant ValidadorFraude
+    participant ValidadorCobertura
+    participant AprobacionAutomatica
+    participant haciaLima
+    participant creadoLima
+    participant pedido
+    participant creado
+    participant pendiente
+    participant PublicadorEventos
+    participant ClienteNotificador
+    participant AuditoriaLogger
+    participant BodegaListener
+
+    Main->>ProcesadorPedidos: recibir(haciaLima)
+    ProcesadorPedidos->>CadenaValidacion: validar(haciaLima)
+    CadenaValidacion->>ValidadorStock: validar(haciaLima)
+    ValidadorStock->>ValidadorFraude: validar(haciaLima)
+    ValidadorFraude->>ValidadorCobertura: validar(haciaLima)
+    ValidadorCobertura-->>ValidadorFraude: rechazado: no hay ruta hacia Perú
+    ValidadorFraude-->>ValidadorStock: rechazado
+    ValidadorStock-->>CadenaValidacion: rechazado
+    CadenaValidacion-->>ProcesadorPedidos: ResultadoValidacion rechazado
+    ProcesadorPedidos-->>Main: PedidoRechazadoException
+    Main->>haciaLima: pagar()
+    haciaLima->>creadoLima: pagar()
+    creadoLima-->>haciaLima: TransicionInvalidaException
+    haciaLima-->>Main: TransicionInvalidaException
+
+    Main->>ProcesadorPedidos: recibir(pedido)
+    ProcesadorPedidos->>CadenaValidacion: validar(pedido)
+    CadenaValidacion->>ValidadorStock: validar(pedido)
+    ValidadorStock->>ValidadorFraude: validar(pedido)
+    ValidadorFraude->>ValidadorCobertura: validar(pedido)
+    ValidadorCobertura->>AprobacionAutomatica: validar(pedido)
+    AprobacionAutomatica-->>ValidadorCobertura: aprobado
+    ValidadorCobertura-->>ValidadorFraude: aprobado
+    ValidadorFraude-->>ValidadorStock: aprobado
+    ValidadorStock-->>CadenaValidacion: aprobado
+    CadenaValidacion-->>ProcesadorPedidos: ResultadoValidacion aprobado
+    ProcesadorPedidos->>pedido: aceptar()
+    pedido->>creado: aceptar()
+    creado-->>pedido: new Pendiente()
+    pedido->>pedido: transicionar(Pendiente)
+    pedido->>PublicadorEventos: publicar(evento de Creado a Pendiente)
+    ProcesadorPedidos-->>Main: pedido aceptado
+
+    Main->>pedido: suscribir(notificador)
+    pedido->>PublicadorEventos: suscribir(notificador)
+    Main->>pedido: suscribir(auditoria)
+    pedido->>PublicadorEventos: suscribir(auditoria)
+    Main->>pedido: suscribirA(Pagado, bodega)
+    pedido->>PublicadorEventos: suscribirA(Pagado, bodega)
+
+    Main->>pedido: pagar()
+    pedido->>pendiente: pagar()
+    pendiente-->>pedido: new Pagado()
+    pedido->>pedido: transicionar(Pagado)
+    pedido->>PublicadorEventos: publicar(evento de Pendiente a Pagado)
+    PublicadorEventos->>ClienteNotificador: alCambiarEstado(evento)
+    PublicadorEventos->>AuditoriaLogger: alCambiarEstado(evento)
+    PublicadorEventos->>BodegaListener: alCambiarEstado(evento)

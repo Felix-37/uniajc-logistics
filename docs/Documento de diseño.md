@@ -2,17 +2,21 @@
 
 Aquí explicamos qué problema resuelve cada patrón en UNIAJC Logistics, qué clase cumple cada papel, por qué escogimos ese patrón y no otro, y cómo evitamos los condicionales por estado o por tipo de envío.
 
-Los diagramas están en `docs/uml/`: el de clases y el de secuencia, en imagen y en su fuente Mermaid.
+Los diagramas están en `docs/uml/`: el proyecto de StarUML (`UNIAJC Logistics.mdj`), las imágenes del diagrama de clases y del de secuencia, y su fuente Mermaid. El de secuencia sigue el mismo orden que el `Main`: primero un pedido a Perú que la cadena rechaza y después uno a Colombia que se acepta y se paga.
+
+![Diagrama de clases](uml/diagrama%20de%20clases.png)
+
+![Diagrama de secuencia](uml/diagrama%20de%20secuencia.png)
 
 ## Flujo completo
 
-1. El operador crea el `Pedido` y se lo entrega a `ProcesadorPedidos.recibir()`.
-2. El procesador pasa el pedido por la `CadenaValidacion` (stock, fraude, cobertura). Si un eslabón lo rechaza, lanza `PedidoRechazadoException` con el validador y el motivo, y el pedido no sigue.
-3. Si la cadena lo aprueba, se suscriben los observadores y el cliente puede escoger o cambiar el envío antes de pagar.
+1. El operador crea el `Pedido`, que nace en el estado `Creado`, y se lo entrega a `ProcesadorPedidos.recibir()`.
+2. El procesador pasa el pedido por la `CadenaValidacion` (stock, fraude, cobertura). Si un eslabón lo rechaza, lanza `PedidoRechazadoException` con el validador y el motivo, y el pedido se queda en `Creado`, donde no se puede pagar.
+3. Si la cadena lo aprueba, el procesador lo acepta (`Creado` pasa a `Pendiente`). Después se suscriben los observadores y el cliente puede escoger o cambiar el envío antes de pagar.
 4. El operador puede aplicar descuentos o cambiar la dirección con comandos que se pueden deshacer mientras el pedido no haya salido.
 5. El pedido avanza por sus estados. Cada transición exitosa publica un evento para los observadores.
 
-`Main.ejecutar()` recorre ese flujo y además muestra un pedido rechazado por cobertura, un intento de cancelar después de enviar y un deshacer que falla porque el pedido ya salió.
+`Main.ejecutar()` recorre ese flujo y además muestra un pedido rechazado por cobertura que luego no se puede pagar, un intento de cancelar después de enviar y un deshacer que falla porque el pedido ya salió.
 
 ## Chain of Responsibility: validación del pedido
 
@@ -34,7 +38,9 @@ Los diagramas están en `docs/uml/`: el de clases y el de secuencia, en imagen y
 
 **Por qué clase abstracta.** `Validador` tiene comportamiento común: guardar el siguiente y decidir si se continúa. Por eso es abstracta y no interfaz; cada subclase solo implementa su regla.
 
-**Pedido y su validador.** `ProcesadorPedidos` conecta la cadena con el pedido: ningún pedido sigue en el flujo si la cadena no lo aprueba.
+**Pedido y su validador.** `ProcesadorPedidos` conecta la cadena con el pedido. Solo él llama a `pedido.aceptar()`, y solo cuando la cadena aprueba. Un pedido que no pasó la cadena sigue en `Creado`, y ese estado no deja pagarlo: lo impide el patrón State, sin un `if` sobre una bandera de "validado".
+
+**El final de la cadena.** `CadenaValidacion` enlaza siempre el último validador con `AprobacionAutomatica`, aunque ese validador viniera de otra cadena. Y `ValidadorStock` suma las unidades por SKU, por si el mismo producto viene en varias líneas.
 
 ## State: ciclo de vida del pedido
 
@@ -46,20 +52,23 @@ Los diagramas están en `docs/uml/`: el de clases y el de secuencia, en imagen y
 |---|---|
 | Contexto | `Pedido` |
 | Estado abstracto | `EstadoPedido` |
-| Estados concretos | `Pendiente`, `Pagado`, `EnPreparacion`, `Enviado`, `Entregado`, `Cancelado` |
+| Estados concretos | `Creado`, `Pendiente`, `Pagado`, `EnPreparacion`, `Enviado`, `Entregado`, `Cancelado` |
 | Excepción de dominio | `TransicionInvalidaException` |
 
 **Cómo funciona.** `Pedido` delega cada acción en su estado actual (`estado.pagar()`, `estado.enviar()`, ...) y se queda con el estado que este devuelve. En `EstadoPedido`, cada acción lanza `TransicionInvalidaException` por defecto. Cada estado concreto sobrescribe solo las transiciones que permite:
 
 | Estado | Acciones permitidas |
 |---|---|
+| `Creado` | aceptar (solo desde `ProcesadorPedidos`), cambiar el envío, modificar |
 | `Pendiente` | pagar, cancelar, cambiar el envío, modificar |
 | `Pagado` | iniciar preparación, cancelar, modificar |
 | `EnPreparacion` | enviar, cancelar, modificar |
 | `Enviado` | entregar |
 | `Entregado` y `Cancelado` | ninguna (son terminales) |
 
-Así se cumplen las reglas del enunciado sin preguntar en qué estado está el pedido: no se prepara sin pagar, no se cancela después de enviar y `Entregado` no admite cambios.
+Así se cumplen las reglas del enunciado sin preguntar en qué estado está el pedido: no se prepara sin pagar, solo se cancela desde `Pendiente`, `Pagado` o `EnPreparacion`, cancelar después de enviar lanza la excepción de dominio y `Entregado` no admite cambios.
+
+**Por qué agregamos `Creado`.** La sección 3.2 pide los seis estados de `Pendiente` a `Cancelado`, y la sección 2 del enunciado nombra también un estado `Creado` antes del pago. Lo usamos para que el ciclo de vida no deje pagar un pedido que la cadena no aprobó. `Creado` no se puede cancelar, porque el enunciado solo permite cancelar desde `Pendiente`, `Pagado` o `EnPreparacion`.
 
 **Por qué este y no otro.** Strategy tiene la misma estructura, pero las estrategias no cambian solas; aquí es el propio estado el que decide cuál sigue. Una tabla de transiciones en un mapa también serviría, pero las reglas de cada estado (cambiar el envío, modificar) quedarían repartidas por fuera de los estados.
 
@@ -103,7 +112,7 @@ Así se cumplen las reglas del enunciado sin preguntar en qué estado está el p
 | Observadores concretos | `ClienteNotificador`, `BodegaListener`, `AuditoriaLogger` |
 | Evento | `EventoPedido` |
 
-**Cómo funciona.** Después de cada transición exitosa, `Pedido` publica un `EventoPedido` con el pedido, el correo del cliente, el estado anterior, el nuevo y la hora. Si la transición falla, no se publica nada. `PublicadorEventos` tiene dos listas:
+**Cómo funciona.** Después de cada transición exitosa, `Pedido` publica un `EventoPedido` con el pedido, el correo del cliente, el estado anterior, el nuevo y la hora. Si la transición falla, no se publica nada. `PublicadorEventos` guarda los suscriptores de dos formas:
 
 - `suscribir()`: el observador recibe todas las transiciones (cliente y auditoría).
 - `suscribirA(Pagado.class, bodega)`: el observador solo recibe las transiciones que llegan a ese estado. Se guardan en un mapa por clase de estado, así la bodega solo genera la orden de alistamiento al pagar, sin un `if` dentro de `BodegaListener`.
@@ -141,6 +150,7 @@ No hay ningún `switch` ni `instanceof` en `src/`. Los `if` que quedan son valid
 | `Producto` | El precio y el peso no son negativos. |
 | `Pedido` (constructor) | El pedido tiene al menos un producto. |
 | `Pedido.setDescuento` | El descuento está entre 0 y el subtotal. |
+| `Pedido.setDireccion` | La nueva dirección queda en el mismo país, porque la cobertura y la tarifa se calcularon para ese país. |
 | `CadenaValidacion` | La lista de validadores no está vacía, y registrar el rechazo. |
 | `ProcesadorPedidos` | Si la cadena aprobó el pedido. |
 
@@ -157,13 +167,13 @@ Usamos interfaz donde las implementaciones solo comparten el contrato: `Estrateg
 
 ## Pruebas
 
-Corremos `probar.bat`: son 41 pruebas con JUnit 5. Cubren:
+Corremos `probar.bat`: son 48 pruebas con JUnit 5. Cubren:
 
-- las transiciones inválidas (preparar sin pagar, pagar dos veces, cancelar después de enviar, saltarse pasos, que `Enviado` no vuelva a preparación, y que `Entregado` y `Cancelado` sean terminales);
-- cada rechazo de la cadena con su motivo, y que la cadena se detiene en el primer rechazo;
-- que el procesador solo acepta pedidos aprobados;
+- las transiciones inválidas (pagar un pedido que no se ha aceptado, aceptar dos veces, preparar sin pagar, pagar dos veces, cancelar después de enviar, saltarse pasos, que `Enviado` no vuelva a preparación, y que `Entregado` y `Cancelado` sean terminales);
+- cada rechazo de la cadena con su motivo, que la cadena se detiene en el primer rechazo, el stock sumado por SKU y un validador reutilizado en otra cadena;
+- que el procesador solo acepta pedidos aprobados y que uno rechazado no se puede pagar;
 - el cambio de estrategia en ejecución con el total recalculado;
 - los observadores, incluido que la bodega solo reacciona al pago;
-- los comandos con su deshacer, también cuando el deshacer falla;
+- los comandos con su deshacer, también cuando el deshacer falla después de enviar, y que el cambio de dirección no cambie de país;
 - el principio Abierto/Cerrado: una modalidad de envío, un filtro y un suscriptor nuevos sin tocar las clases existentes;
 - el flujo completo del Main.
