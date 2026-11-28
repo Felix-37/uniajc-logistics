@@ -135,7 +135,13 @@ public class Pedido {
         return direccion;
     }
 
+    /**
+     * Cambia la dirección de entrega. El estado decide si se permite
+     * (hasta antes de enviar); si no, lanza TransicionInvalidaException.
+     */
     public void setDireccion(Direccion direccion) {
+        Objects.requireNonNull(direccion, "La dirección es obligatoria");
+        estado.verificarModificable();
         this.direccion = direccion;
     }
 
@@ -143,7 +149,15 @@ public class Pedido {
         return descuento;
     }
 
+    /**
+     * Cambia el descuento en pesos. El estado decide si se permite (hasta
+     * antes de enviar) y el descuento no puede superar el subtotal.
+     */
     public void setDescuento(double descuento) {
+        if (descuento < 0 || descuento > subtotal()) {
+            throw new IllegalArgumentException("El descuento debe estar entre 0 y el subtotal");
+        }
+        estado.verificarModificable();
         this.descuento = descuento;
     }
 }
