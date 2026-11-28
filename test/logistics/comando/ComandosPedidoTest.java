@@ -120,5 +120,6 @@ class ComandosPedidoTest {
         assertInstanceOf(Entregado.class, resultado.getEstado());
         assertTrue(lineas.stream().anyMatch(l -> l.contains("No se puede cancelar")));
         assertTrue(lineas.stream().anyMatch(l -> l.contains("Bodega: ALI-PED-100")));
+        assertTrue(lineas.stream().anyMatch(l -> l.contains("PED-101 rechazado por ValidadorCobertura")));
     }
 }

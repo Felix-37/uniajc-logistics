@@ -19,7 +19,8 @@ import logistics.modelo.Pedido;
 import logistics.modelo.Producto;
 import logistics.validacion.CadenaValidacion;
 import logistics.validacion.Inventario;
-import logistics.validacion.ResultadoValidacion;
+import logistics.validacion.PedidoRechazadoException;
+import logistics.validacion.ProcesadorPedidos;
 import logistics.validacion.ValidadorCobertura;
 import logistics.validacion.ValidadorFraude;
 import logistics.validacion.ValidadorStock;
@@ -47,12 +48,19 @@ public class Main {
 
         salida.accept("1. Validación (Chain of Responsibility)");
         Inventario inventario = new Inventario().agregar("P1", 10).agregar("P2", 10);
-        CadenaValidacion cadena = new CadenaValidacion(List.of(
+        ProcesadorPedidos procesador = new ProcesadorPedidos(new CadenaValidacion(List.of(
                 new ValidadorStock(inventario),
                 new ValidadorFraude(2_000_000),
-                new ValidadorCobertura(Set.of("Colombia", "Ecuador"))));
-        ResultadoValidacion resultado = cadena.validar(pedido);
-        salida.accept("   Aprobado: " + resultado.aprobado() + " (" + resultado.validador() + ")");
+                new ValidadorCobertura(Set.of("Colombia", "Ecuador")))));
+        Pedido haciaLima = new Pedido("PED-101", cliente, List.of(new LineaPedido(mouse, 1)),
+                new Direccion("Av. Arequipa 100", "Lima", "Perú"));
+        try {
+            procesador.recibir(haciaLima);
+        } catch (PedidoRechazadoException e) {
+            salida.accept("   " + e.getMessage());
+        }
+        procesador.recibir(pedido);
+        salida.accept("   Pedido " + pedido.getId() + " aceptado: pasó stock, fraude y cobertura");
 
         salida.accept("2. Suscriptores (Observer)");
         ClienteNotificador notificador = new ClienteNotificador();
@@ -66,7 +74,8 @@ public class Main {
         salida.accept("3. Envío (Strategy)");
         salida.accept("   " + pedido.getEnvio().nombre() + ": " + pedido.costoEnvio());
         pedido.cambiarEnvio(new EnvioExpress());
-        salida.accept("   " + pedido.getEnvio().nombre() + ": " + pedido.costoEnvio());
+        salida.accept("   " + pedido.getEnvio().nombre() + ": " + pedido.costoEnvio()
+                + ", despacho prioritario: " + pedido.getEnvio().despachoPrioritario());
 
         salida.accept("4. Operaciones con deshacer (Command)");
         HistorialComandos historial = new HistorialComandos();
