@@ -96,6 +96,58 @@ class CicloDeVidaPedidoTest {
     }
 
     @Test
+    void canceladoEsTerminalYNoAdmiteNingunaAccion() {
+        Pedido pedido = nuevoPedido();
+        pedido.cancelar();
+
+        assertThrows(TransicionInvalidaException.class, pedido::pagar);
+        assertThrows(TransicionInvalidaException.class, pedido::iniciarPreparacion);
+        assertThrows(TransicionInvalidaException.class, pedido::enviar);
+        assertThrows(TransicionInvalidaException.class, pedido::entregar);
+        assertThrows(TransicionInvalidaException.class, pedido::cancelar);
+        assertThrows(TransicionInvalidaException.class, () -> pedido.setDescuento(1_000));
+        assertInstanceOf(Cancelado.class, pedido.getEstado());
+    }
+
+    @Test
+    void noSePuedePagarDosVeces() {
+        Pedido pedido = nuevoPedido();
+        pedido.pagar();
+
+        TransicionInvalidaException error =
+                assertThrows(TransicionInvalidaException.class, pedido::pagar);
+
+        assertEquals("No se puede pagar un pedido en estado Pagado", error.getMessage());
+        assertInstanceOf(Pagado.class, pedido.getEstado());
+    }
+
+    @Test
+    void noSeSaltanPasosDelCiclo() {
+        Pedido pedido = nuevoPedido();
+        assertThrows(TransicionInvalidaException.class, pedido::enviar);
+        assertThrows(TransicionInvalidaException.class, pedido::entregar);
+
+        pedido.pagar();
+        assertThrows(TransicionInvalidaException.class, pedido::enviar);
+        assertThrows(TransicionInvalidaException.class, pedido::entregar);
+        assertInstanceOf(Pagado.class, pedido.getEstado());
+    }
+
+    @Test
+    void unPedidoEnviadoNoVuelveAPreparacion() {
+        Pedido pedido = nuevoPedido();
+        pedido.pagar();
+        pedido.iniciarPreparacion();
+        pedido.enviar();
+
+        TransicionInvalidaException error =
+                assertThrows(TransicionInvalidaException.class, pedido::iniciarPreparacion);
+
+        assertEquals("No se puede preparar un pedido en estado Enviado", error.getMessage());
+        assertInstanceOf(Enviado.class, pedido.getEstado());
+    }
+
+    @Test
     void soloSeCambiaElEnvioAntesDelPago() {
         Pedido pedido = nuevoPedido();
         pedido.getEstado().verificarCambioDeEnvio();
